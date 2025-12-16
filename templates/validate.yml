@@ -1,0 +1,64 @@
+spec:
+  inputs:
+    job-prefix:
+      description: Prefix for job name
+    job-stage:
+      description: Stage to run component
+      default: validate
+    job-rules:
+      type: array
+      description: An array of job rules
+      default:
+        - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+          changes:
+            paths:
+              - "renovate.json"
+              - ".github/renovate.json"
+              - ".gitlab/renovate.json"
+              - "renovate.json5"
+              - ".github/renovate.json5"
+              - ".gitlab/renovate.json5"
+              - ".renovaterc"
+              - ".renovaterc.json"
+              - ".renovaterc.json5"
+        - if: $CI_OPEN_MERGE_REQUEST
+          when: never
+        - if: $CI_COMMIT_BRANCH
+          changes:
+            paths:
+              - "renovate.json"
+              - ".github/renovate.json"
+              - ".gitlab/renovate.json"
+              - "renovate.json5"
+              - ".github/renovate.json5"
+              - ".gitlab/renovate.json5"
+              - ".renovaterc"
+              - ".renovaterc.json"
+              - ".renovaterc.json5"
+    RENOVATE_ENDPOINT:
+      description: Custom endpoint to use
+      default: "$CI_API_V4_URL"
+    RENOVATE_PLATFORM:
+      description: Platform type of repository
+      default: "gitlab"
+    RENOVATE_IMAGE:
+      description: renovate image to use
+      default: "$HARBOR_REGISTRY_LOCAL/renovate:latest"
+    RENOVATE_CONFIG_VALIDATOR_EXTRA_ARGS:
+      description: A newline separated list of additional arguments for renovate-config-validator
+      default: >-
+        ""
+---
+
+"$[[ inputs.job-prefix | expand_vars ]]-renovate-config-validator":
+  image: "$[[ inputs.RENOVATE_IMAGE ]]"
+  stage: "$[[ inputs.job-stage ]]"
+  rules: "$[[ inputs.job-rules ]]"
+  script:
+    - |
+      # Set vars from inputs
+      RENOVATE_ENDPOINT="$[[ inputs.RENOVATE_ENDPOINT | expand_vars ]]"
+      RENOVATE_PLATFORM="$[[ inputs.RENOVATE_PLATFORM | expand_vars ]]"
+      RENOVATE_CONFIG_VALIDATOR_EXTRA_ARGS=($[[ inputs.RENOVATE_CONFIG_VALIDATOR_EXTRA_ARGS ]])
+
+      eval "renovate-config-validator ${RENOVATE_CONFIG_VALIDATOR_EXTRA_FLAGS[*]}"

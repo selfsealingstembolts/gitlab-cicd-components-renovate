@@ -1,0 +1,54 @@
+.default-rules: &default-rules
+  - if: $CI_PIPELINE_SOURCE == "schedule"
+    when: never
+  - if: $CI_COMMIT_BRANCH
+
+include:
+  - component: $CI_SERVER_FQDN/$CI_PROJECT_PATH/validate@$CI_COMMIT_SHA
+    inputs:
+      job-prefix: build
+      job-stage: build
+      job-rules: *default-rules
+
+  - component: $CI_SERVER_FQDN/$CI_PROJECT_PATH/renovate@$CI_COMMIT_SHA
+    inputs:
+      job-prefix: build
+      job-stage: build
+      job-rules: *default-rules
+      RENOVATE_EXTRA_ARGS: >-
+        "--dry-run"
+
+  - component: $CI_SERVER_FQDN/components/renovate/validate@main
+    inputs:
+      job-prefix: "$CI_COMMIT_SHORT_SHA"
+      job-stage: validate
+
+  - component: $CI_SERVER_FQDN/$CI_PROJECT_PATH/renovate@main
+    inputs:
+      job-prefix: "$CI_COMMIT_SHORT_SHA"
+      job-stage: build
+
+  - component: $CI_SERVER_FQDN/components/component-utils/test@~latest
+    inputs:
+      job-prefix: test
+      job-stage: test
+      job-rules: *default-rules
+      COMPONENT_JOB_NAME: "build-renovate-config-validator"
+
+  - component: $CI_SERVER_FQDN/components/component-utils/test@~latest
+    inputs:
+      job-prefix: test
+      job-stage: test
+      job-rules: *default-rules
+      COMPONENT_JOB_NAME: "build-renovate"
+
+  - component: $CI_SERVER_FQDN/components/semantic-release/semantic-release@~latest
+    inputs:
+      job-prefix: "$CI_COMMIT_SHORT_SHA"
+      job-stage: release
+      job-rules:
+        - if: $CI_PIPELINE_SOURCE == "schedule"
+          when: never
+        - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages: [validate, build, test, release]
